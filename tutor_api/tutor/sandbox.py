@@ -14,9 +14,9 @@ from typing import Annotated, Literal, Protocol
 from fastapi import Depends
 
 from tutor.config import get_settings
+from tutor.sandbox_output import read_output
 
 MAX_CODE_CHARS = 4000
-MAX_OUTPUT_CHARS = 4000
 
 sandbox_ready = Event()
 
@@ -70,7 +70,8 @@ class WasiSandbox:
                     check=False,
                 )
             except subprocess.TimeoutExpired:
-                return RunResult(None, "", "", "time_limit", False)
+                stdout, stderr, truncated = read_output(Path(working_dir)) or ("", "", False)
+                return RunResult(None, stdout, stderr, "time_limit", truncated)
 
         if result.returncode != 0:
             raise SandboxUnavailable("The WASI worker failed.")

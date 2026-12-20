@@ -22,24 +22,11 @@ from wasmtime import (
     WasmtimeError,
 )
 
-START_MARKER = "wasi-python-started"
-MAX_OUTPUT_CHARS = 4000
-MAX_OUTPUT_READ_BYTES = MAX_OUTPUT_CHARS * 4 + 4
+from tutor.sandbox_output import START_MARKER, read_output
+
 OUTPUT_FILE_LIMIT = 64 * 1024
 FUEL_LIMIT = 30_000_000_000
 MEMORY_LIMIT = 256 << 20
-
-
-def _read_text(path: Path) -> tuple[str, bool]:
-    try:
-        with path.open("rb") as output_file:
-            data = output_file.read(MAX_OUTPUT_READ_BYTES)
-        file_size = path.stat().st_size
-    except FileNotFoundError:
-        return "", False
-    text = data.decode("utf-8", errors="replace")
-    truncated = file_size > len(data) or len(text) > MAX_OUTPUT_CHARS
-    return text[:MAX_OUTPUT_CHARS], truncated
 
 
 def _run(code: str, wasi_dir: Path) -> dict[str, Any]:
@@ -118,18 +105,16 @@ def _run(code: str, wasi_dir: Path) -> dict[str, Any]:
         exit_code = 1
         output_limit_hit = True
 
-    stdout, stdout_truncated = _read_text(stdout_path)
-    stderr, stderr_truncated = _read_text(stderr_path)
-    marker_line = START_MARKER + "\n"
-    if not stderr.startswith(marker_line):
+    output = read_output(Path.cwd())
+    if output is None:
         raise RuntimeError("The WASI runtime exited before the program started.")
-    stderr = stderr[len(marker_line) :]
+    stdout, stderr, truncated = output
     return {
         "exit_code": exit_code,
         "stdout": stdout,
         "stderr": stderr,
         "stopped": stopped,
-        "truncated": output_limit_hit or stdout_truncated or stderr_truncated,
+        "truncated": output_limit_hit or truncated,
     }
 
 

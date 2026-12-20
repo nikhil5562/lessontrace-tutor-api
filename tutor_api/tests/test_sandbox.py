@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import FakeSandbox
 from tutor.config import get_settings
 from tutor.sandbox import SandboxUnavailable, WasiSandbox
+from tutor.sandbox_output import read_output
 
 
 def test_run_endpoint_returns_sandbox_result(client: TestClient, sandbox: FakeSandbox) -> None:
@@ -168,11 +169,25 @@ def test_wasi_fuel_limit_stops_cpu_loop(real_sandbox: WasiSandbox) -> None:
 
 def test_wasi_wall_clock_timeout_stops_sleep(real_sandbox: WasiSandbox) -> None:
     started = time.monotonic()
-    result = real_sandbox.run("import time; time.sleep(30)")
+    result = real_sandbox.run(
+        "import sys, time\n"
+        "print('working', flush=True)\n"
+        "print('x' * 4001, file=sys.stderr, flush=True)\n"
+        "time.sleep(30)"
+    )
 
     assert time.monotonic() - started < 6
     assert result.exit_code is None
     assert result.stopped == "time_limit"
+    assert result.stdout == "working\n"
+    assert result.stderr == "x" * 4000
+    assert result.truncated
+
+
+def test_no_worker_diagnostics_returned_before_program_start(tmp_path: Path) -> None:
+    assert read_output(tmp_path) is None
+    (tmp_path / "stderr").write_text("runtime startup error", encoding="utf-8")
+    assert read_output(tmp_path) is None
 
 
 def test_wasi_timeout_cleans_parent_temporary_directory(

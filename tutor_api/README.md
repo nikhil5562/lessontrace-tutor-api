@@ -277,7 +277,9 @@ curl -H "Authorization: Bearer $TOKEN" \
 The response has `exit_code`, `stdout`, `stderr`, `stopped`, and `truncated`
 fields. The request is limited to 4,000 code characters. Each execution is a
 single WASI child process with a 256 MiB memory limit, 30-billion fuel budget,
-five-second wall-clock timeout, and 4,000-character output caps. The guest has
+five-second wall-clock timeout, and 4,000-character output caps. A timeout
+preserves output already flushed by the script (e.g. `print("step 1", flush=True)`).
+The guest has
 no network access. Its preopened directories are a read-only runtime library
 and a read-only per-run working directory containing the program.
 Run `scripts/fetch_python_wasm.py` before using this endpoint.
