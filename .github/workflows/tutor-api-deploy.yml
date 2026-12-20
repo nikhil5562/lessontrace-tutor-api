@@ -150,8 +150,8 @@ jobs:
           for attempt in $(seq 1 180); do
             status=$(az containerapp job execution show \
               --resource-group "$AZURE_RESOURCE_GROUP" \
-              --job "$RELEASE_JOB" \
-              --name "$execution" \
+              --name "$RELEASE_JOB" \
+              --job-execution-name "$execution" \
               --query properties.status \
               --output tsv)
             case "$status" in
