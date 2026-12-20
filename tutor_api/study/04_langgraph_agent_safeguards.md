@@ -245,15 +245,15 @@ digest in `Learner.token_hash`; the raw token is not recoverable from the row.
 The bearer dependency hashes each supplied token before lookup and returns
 401 with `WWW-Authenticate: Bearer` when it is absent or unknown.
 
-Conversation list/read/write/delete operations, `/answers`, `/run`, and the
-tutor route require a learner. Conversation queries filter by both ID and
+Conversation routes, `/answers`, `/run`, and hybrid search with `rerank=true`
+require a learner. Conversation queries filter by both ID and
 `learner_id`; another learner's ID is indistinguishable from a missing one
 and returns 404. Learner deletion cascades to conversations and their messages.
 
 Migration `0003_learner_ownership.py` deletes old development conversations
 before making `conversations.learner_id` non-null, because step-3 rows have no
 owner that can be inferred safely. The README warns that this migration
-removes those rows. Health, lesson reads, semantic search, and hybrid search
+removes those rows. Health, lesson reads, semantic search, and default hybrid search
 remain public.
 
 ## Request limits and token budget
@@ -266,7 +266,7 @@ The defaults are:
 | Daily token budget, UTC day | 60,000 |
 | `/answers` reservation | 6,000 tokens |
 | Tutor-turn reservation | 12,000 tokens |
-| `/run` reservation | 0 tokens |
+| `/run` or reranking reservation | 0 tokens |
 
 `reserve` runs in its own short transaction. It locks the learner row with
 `SELECT ... FOR UPDATE`, counts that learner's usage records from the last
@@ -280,8 +280,8 @@ request calls `settle` in another transaction to replace the reservation
 with actual input/output metadata. On failure, `settle_from_callback` still
 settles whatever usage the provider reported, because those tokens were
 really spent; only a failure that reported nothing keeps the full
-reservation, which counts conservatively. `/run` inserts a zero-token
-record to count the request against rate limits. Rate and budget errors
+reservation, which counts conservatively. `/run` and reranking each insert a
+zero-token record to count the request against rate limits. Rate and budget errors
 return 429 with `Retry-After`; budget reset is the next UTC midnight.
 
 Reservations are per request, not per generated token. A reservation may be

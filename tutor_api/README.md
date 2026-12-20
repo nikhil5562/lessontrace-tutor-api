@@ -54,8 +54,8 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 Learner tokens are printed once by `tutor.create_learner`; save the token
 securely before closing the shell. Authentication is required for answers,
-code execution, and all conversation routes. Health, readiness, lessons, and
-search remain public.
+code execution, reranking, and all conversation routes. Health, readiness,
+lessons, and search without reranking remain public.
 
 ## Run in Docker
 
@@ -151,7 +151,8 @@ never deploy.
 | `GET /lessons?unit=loops` | Lessons in course order, optionally one unit | 200 | 422 |
 | `GET /lessons/{concept_id}` | One lesson with its text and sources | 200 | 404 |
 | `GET /search?q=...&limit=5&unit=loops` | Lesson chunks closest in meaning to the question | 200 | 422 |
-| `GET /search/hybrid?q=...&limit=5&unit=loops&rerank=false` | BM25 and vector results fused with RRF; reranking is opt-in | 200 | 422, 502 |
+| `GET /search/hybrid?q=...&limit=5&unit=loops&rerank=false` | BM25 and vector results fused with RRF | 200 | 422 |
+| `GET /search/hybrid?q=...&rerank=true` 🔒 | Rerank candidates with a local cross-encoder | 200 | 401, 422, 429, 502 |
 | `POST /answers` 🔒 | Answer from up to five lesson excerpts with server-resolved citations | 200 | 401, 422, 429, 502, 503 |
 | `POST /run` 🔒 | Execute a short Python snippet in the WASI sandbox | 200 | 401, 422, 429, 503 |
 | `POST /conversations` 🔒 | Start a learner-owned conversation, optionally about a lesson | 201 | 401, 404, 422 |
@@ -169,8 +170,8 @@ applying it.
 For example, `GET /search/hybrid?q=integer%20division&limit=5` uses BM25
 keyword matches and vector matches, then combines their ranks with reciprocal
 rank fusion. It does not load or call a reranker by default. Add
-`&rerank=true` to run the local MS MARCO cross-encoder; its model (about 80 MB)
-downloads on the first such request.
+`&rerank=true` and a learner bearer token to run the local MS MARCO
+cross-encoder. Its model (about 80 MB) downloads on first use if not cached.
 
 `POST /answers` accepts a question and optional unit:
 
@@ -304,7 +305,7 @@ Default budget settings are `RATE_LIMIT_PER_MINUTE=10`,
 `DAILY_TOKEN_BUDGET=60000`, `ANSWER_TOKEN_RESERVATION=6000`, and
 `TUTOR_TOKEN_RESERVATION=12000`. `/answers` and tutor turns reserve a fixed
 amount per request and settle to the provider's reported usage after success.
-`/run` counts against the request-rate limit but reserves zero tokens. These
+`/run` and reranking count against the request-rate limit but reserve zero tokens. These
 are per-request reservations, not a promise of per-token billing enforcement.
 Request and token reservations are stored in PostgreSQL. A learner-row
 `SELECT ... FOR UPDATE` serializes concurrent reservations, so the limits are

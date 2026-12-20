@@ -21,7 +21,7 @@ drawing the arrows.
 | Actual output | `POST /run` | Executes the submitted snippet under resource limits. No chat model. |
 | A follow-up question | `POST /conversations/{id}/tutor` | Reads recent messages, asks the model to choose tools, then saves a successful reply. |
 
-Only the first route in this table is public. A learner token identifies
+Only the first route is public, and only without reranking. A learner token identifies
 the caller; a server-side Meta key allows the two model-backed routes to
 call the provider. Do not show either credential during a demo.
 

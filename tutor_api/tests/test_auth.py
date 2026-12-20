@@ -73,6 +73,17 @@ def test_public_endpoints_do_not_require_authentication(client: TestClient) -> N
     )
 
 
+def test_reranking_requires_a_valid_learner_token(client: TestClient) -> None:
+    for value in ("", "Bearer unknown"):
+        response = client.get(
+            "/search/hybrid",
+            params={"q": "integer division", "rerank": "true"},
+            headers={"Authorization": value},
+        )
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+
+
 def test_answer_and_run_endpoints_require_authentication(client: TestClient) -> None:
     headers = {"Authorization": ""}
 

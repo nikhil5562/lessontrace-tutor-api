@@ -11,11 +11,12 @@ from tutor.db import SessionFactoryDep
 from tutor.models import Learner
 
 _bearer = HTTPBearer(auto_error=False)
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 
 
 def get_current_learner(
     session_factory: SessionFactoryDep,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    credentials: BearerCredentials,
 ) -> Learner:
     if credentials is None:
         raise HTTPException(

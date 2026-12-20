@@ -114,8 +114,8 @@ it: change the port mapping and observe connection refused — understand what
 (Security habit worth forming now: `-p 8000:8000` publishes on ALL network
 interfaces — anyone who can reach your machine could use your unauthenticated
 practice API. `127.0.0.1:` binds only your own computer. Authentication is a
-separate control: answers, code execution and conversations require a learner
-token. Lessons, search and health probes are public.)
+separate control: answers, code execution, conversations and optional reranking
+require a learner token. Lessons, default search and health probes are public.)
 
 ## Check questions
 

@@ -40,6 +40,21 @@ def test_eleventh_run_request_is_rate_limited_with_retry_after(
     assert len(sandbox.calls) == 10
 
 
+def test_reranking_uses_the_shared_rate_limit_but_not_the_token_budget(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, session: Session, learner: Learner
+) -> None:
+    _set_budget_settings(monkeypatch, rate_limit_per_minute=1)
+    params = {"q": "division", "rerank": "true"}
+    assert client.get("/search/hybrid", params=params).status_code == 200
+    record = session.scalars(select(UsageRecord).where(UsageRecord.learner_id == learner.id)).one()
+    assert (record.kind, record.reserved_tokens) == ("rerank", 0)
+    blocked = client.get("/search/hybrid", params=params)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) >= 1
+    assert client.post("/run", json={"code": "print(1)"}).status_code == 429
+    assert client.get("/search/hybrid", params={"q": "division"}).status_code == 200
+
+
 def test_answer_budget_exhaustion_returns_429_before_generation(
     client: TestClient,
     generator: FakeGenerator,

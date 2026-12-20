@@ -16,7 +16,8 @@ these questions, so it is off unless a caller asks for it.
 five chunks, asks a Meta chat model to draft an answer, checks its citations,
 and resolves those citations to lesson data on the server. In the complete
 application, use a learner bearer token for `/answers`. An authenticated
-request without a configured Meta key returns 503. Search needs neither key.
+request without a configured Meta key returns 503. Default search needs
+neither key. Optional reranking requires a learner token, not a Meta key.
 
 ## Follow one `/answers` request
 
@@ -137,8 +138,9 @@ must run once per candidate and its scores are not comparable to RRF scores.
 `Xenova/ms-marco-MiniLM-L-6-v2`. `get_reranker` caches the lightweight wrapper;
 its `model` is a `cached_property`, so loading/downloading the model waits
 until the first `score` call. The first `GET /search/hybrid?...&rerank=true`
-can download about 80 MB. The default route and `/answers` never score with
-that model.
+can download about 80 MB. Scoring up to 20 passages per request costs CPU,
+so the route checks the learner's shared rate limit before reranking. The
+default route and `/answers` never score with that model.
 
 The settled measurements use the same 24 learner questions, 80 chunks,
 `BAAI/bge-small-en-v1.5`, BM25 over title+heading+content, 20 candidates per
