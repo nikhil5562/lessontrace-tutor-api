@@ -1,0 +1,3 @@
+.venv/
+.wasi/
+!.env.example

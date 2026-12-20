@@ -1,0 +1,65 @@
+name: lessontrace-tutor
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: tutor
+      POSTGRES_PASSWORD: tutor
+      POSTGRES_DB: tutor
+    ports:
+      - "127.0.0.1:${TUTOR_DB_PORT:-5432}:5432"
+    volumes:
+      - tutor_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tutor -d tutor"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  release:
+    profiles: ["app"]
+    image: ${TUTOR_API_IMAGE:-lessontrace-tutor-api:standalone}
+    build:
+      context: ..
+      dockerfile: tutor_api/Dockerfile
+    command: ["python", "-m", "tutor.release"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://tutor:tutor@db:5432/tutor
+      MODEL_CACHE_DIR: /app/models
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    profiles: ["app"]
+    image: ${TUTOR_API_IMAGE:-lessontrace-tutor-api:standalone}
+    build:
+      context: ..
+      dockerfile: tutor_api/Dockerfile
+    ports:
+      - "127.0.0.1:${TUTOR_API_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://tutor:tutor@db:5432/tutor
+      MODEL_CACHE_DIR: /app/models
+      META_API_KEY: ${META_API_KEY:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
+      release:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+
+volumes:
+  tutor_db:

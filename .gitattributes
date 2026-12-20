@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# The loader verifies the exact lesson bytes on every OS.
+course_content/python-fundamentals-v2/*.json -text

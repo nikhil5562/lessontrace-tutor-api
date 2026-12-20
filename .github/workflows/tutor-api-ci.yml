@@ -1,0 +1,129 @@
+name: Tutor API CI
+
+on:
+  pull_request:
+    paths:
+      - ".dockerignore"
+      - ".github/workflows/tutor-api-ci.yml"
+      - ".github/workflows/tutor-api-deploy.yml"
+      - "course_content/**"
+      - "tutor_api/**"
+  push:
+    branches: [main]
+    paths:
+      - ".dockerignore"
+      - ".github/workflows/tutor-api-ci.yml"
+      - ".github/workflows/tutor-api-deploy.yml"
+      - "course_content/**"
+      - "tutor_api/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: tutor
+          POSTGRES_USER: tutor
+          POSTGRES_PASSWORD: tutor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tutor -d tutor"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: tutor_api
+    env:
+      DATABASE_URL: postgresql+psycopg://tutor:tutor@localhost:5432/tutor
+      TEST_DATABASE_URL: postgresql+psycopg://tutor:tutor@localhost:5432/tutor_test
+      MODEL_CACHE_DIR: ${{ github.workspace }}/tutor_api/.cache/fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.13.7
+          enable-cache: true
+          cache-dependency-glob: tutor_api/uv.lock
+      - uses: actions/cache@v4
+        with:
+          path: tutor_api/.wasi
+          key: tutor-wasi-${{ hashFiles('tutor_api/scripts/fetch_python_wasm.py') }}
+      - uses: actions/cache@v4
+        with:
+          path: tutor_api/.cache/fastembed
+          key: fastembed-BAAI-bge-small-en-v1.5-Xenova-ms-marco-MiniLM-L-6-v2
+      - run: uv sync --frozen
+      - run: uv run python scripts/fetch_python_wasm.py
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/wasmtime
+          key: tutor-wasmtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tutor_api/uv.lock', 'tutor_api/.wasi/python-3.15.2/python.wasm') }}
+      - name: Warm Wasmtime compilation cache
+        env:
+          SANDBOX_TIMEOUT_S: "60"
+        run: |
+          uv run python - <<'PY'
+          from tutor.sandbox import get_sandbox
+
+          result = get_sandbox().run("print(1)")
+          if result.exit_code != 0 or result.stdout.strip() != "1":
+              raise SystemExit(f"Wasmtime cache warm-up failed: {result}")
+          PY
+      - run: uv run alembic upgrade head
+      - run: uv run alembic check
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+
+  image:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tutor_api/Dockerfile
+          push: false
+          load: true
+          tags: lessontrace-tutor-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the app profile
+        run: docker compose --profile app up -d --wait
+        working-directory: tutor_api
+        env:
+          TUTOR_API_IMAGE: lessontrace-tutor-api:ci
+      - name: Smoke-test the API
+        run: |
+          curl --fail --silent http://127.0.0.1:8000/health
+          curl --fail --silent http://127.0.0.1:8000/ready
+          curl --fail --silent 'http://127.0.0.1:8000/search?q=python+list&limit=2' |
+            python -c 'import json, sys; assert json.load(sys.stdin)'
+      - name: Print image size
+        run: docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' lessontrace-tutor-api:ci
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose --profile app logs --no-color
+        working-directory: tutor_api
+        env:
+          TUTOR_API_IMAGE: lessontrace-tutor-api:ci
+      - name: Stop the Compose stack
+        if: always()
+        run: docker compose --profile app down -v
+        working-directory: tutor_api
+        env:
+          TUTOR_API_IMAGE: lessontrace-tutor-api:ci

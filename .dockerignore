@@ -1,0 +1,16 @@
+*
+!tutor_api/
+tutor_api/*
+!tutor_api/.python-version
+!tutor_api/pyproject.toml
+!tutor_api/uv.lock
+!tutor_api/alembic.ini
+!tutor_api/tutor/
+!tutor_api/migrations/
+!tutor_api/scripts/
+tutor_api/**/__pycache__
+tutor_api/**/.env*
+!course_content/
+course_content/*
+!course_content/catalog.json
+!course_content/python-fundamentals-v2/
