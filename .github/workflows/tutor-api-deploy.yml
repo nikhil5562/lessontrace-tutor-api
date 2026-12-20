@@ -1,0 +1,193 @@
+name: Deploy Tutor API
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: tutor-api-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+      META_API_KEY: ${{ secrets.META_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+      LANGFUSE_HOST: ${{ vars.LANGFUSE_HOST }}
+      BUDGET_EMAIL: ${{ vars.BUDGET_EMAIL }}
+      BUDGET_START_DATE: ${{ vars.BUDGET_START_DATE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Preserve the current image during infrastructure updates
+        id: image_tag
+        run: |
+          if az containerapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name tutor-api >/dev/null 2>&1; then
+            current_image=$(az containerapp show \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --name tutor-api \
+              --query properties.template.containers[0].image \
+              --output tsv)
+            if [[ -z "$current_image" || "$current_image" == "mcr.microsoft.com/k8se/quickstart:latest" ]]; then
+              image_tag=bootstrap
+            else
+              image_tag="${current_image##*:}"
+            fi
+          else
+            image_tag=bootstrap
+          fi
+          echo "value=$image_tag" >> "$GITHUB_OUTPUT"
+      - name: Prepare budget parameters
+        id: budget
+        run: |
+          if [[ -n "$BUDGET_EMAIL" ]]; then
+            if [[ ! "$BUDGET_START_DATE" =~ ^[0-9]{4}-(0[1-9]|1[0-2])-01T00:00:00Z$ ]]; then
+              echo "::error::Set repository variable BUDGET_START_DATE to a fixed YYYY-MM-01T00:00:00Z value when BUDGET_EMAIL is set."
+              exit 1
+            fi
+            contact_emails=$(jq -cn --arg email "$BUDGET_EMAIL" '[$email]')
+            echo "contact_emails=$contact_emails" >> "$GITHUB_OUTPUT"
+            echo "start_date=$BUDGET_START_DATE" >> "$GITHUB_OUTPUT"
+          else
+            echo 'contact_emails=[]' >> "$GITHUB_OUTPUT"
+            echo 'start_date=' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preview infrastructure
+        env:
+          IMAGE_TAG: ${{ steps.image_tag.outputs.value }}
+          BUDGET_CONTACT_EMAILS: ${{ steps.budget.outputs.contact_emails }}
+          BUDGET_START_DATE: ${{ steps.budget.outputs.start_date }}
+        run: |
+          budget_parameters=(budgetContactEmails="$BUDGET_CONTACT_EMAILS")
+          if [[ -n "$BUDGET_START_DATE" ]]; then
+            budget_parameters+=(budgetStartDate="$BUDGET_START_DATE")
+          fi
+          az deployment group what-if \
+            --name tutor-api \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file tutor_api/infra/main.bicep \
+            --parameters tutor_api/infra/main.bicepparam \
+              postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+              metaApiKey="$META_API_KEY" \
+              langfusePublicKey="$LANGFUSE_PUBLIC_KEY" \
+              langfuseSecretKey="$LANGFUSE_SECRET_KEY" \
+              langfuseHost="${LANGFUSE_HOST:-https://cloud.langfuse.com}" \
+              imageTag="$IMAGE_TAG" \
+              "${budget_parameters[@]}"
+      - name: Create infrastructure
+        env:
+          IMAGE_TAG: ${{ steps.image_tag.outputs.value }}
+          BUDGET_CONTACT_EMAILS: ${{ steps.budget.outputs.contact_emails }}
+          BUDGET_START_DATE: ${{ steps.budget.outputs.start_date }}
+        run: |
+          budget_parameters=(budgetContactEmails="$BUDGET_CONTACT_EMAILS")
+          if [[ -n "$BUDGET_START_DATE" ]]; then
+            budget_parameters+=(budgetStartDate="$BUDGET_START_DATE")
+          fi
+          az deployment group create \
+            --name tutor-api \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file tutor_api/infra/main.bicep \
+            --parameters tutor_api/infra/main.bicepparam \
+              postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+              metaApiKey="$META_API_KEY" \
+              langfusePublicKey="$LANGFUSE_PUBLIC_KEY" \
+              langfuseSecretKey="$LANGFUSE_SECRET_KEY" \
+              langfuseHost="${LANGFUSE_HOST:-https://cloud.langfuse.com}" \
+              imageTag="$IMAGE_TAG" \
+              "${budget_parameters[@]}"
+      - name: Read deployment outputs
+        id: infra
+        run: |
+          echo "acr_login_server=$(az deployment group show --resource-group "$AZURE_RESOURCE_GROUP" --name tutor-api --query properties.outputs.acrLoginServer.value -o tsv)" >> "$GITHUB_OUTPUT"
+          echo "app_fqdn=$(az deployment group show --resource-group "$AZURE_RESOURCE_GROUP" --name tutor-api --query properties.outputs.appFqdn.value -o tsv)" >> "$GITHUB_OUTPUT"
+          echo "release_job=$(az deployment group show --resource-group "$AZURE_RESOURCE_GROUP" --name tutor-api --query properties.outputs.releaseJobName.value -o tsv)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to ACR
+        run: |
+          az acr login --name "$ACR_NAME"
+      - name: Build and push the application image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: tutor_api/Dockerfile
+          push: true
+          tags: ${{ steps.infra.outputs.acr_login_server }}/lessontrace-tutor-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Update the release job
+        env:
+          IMAGE: ${{ steps.infra.outputs.acr_login_server }}/lessontrace-tutor-api:${{ github.sha }}
+          RELEASE_JOB: ${{ steps.infra.outputs.release_job }}
+        run: |
+          az containerapp job update \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$RELEASE_JOB" \
+            --image "$IMAGE"
+      - name: Run the release job
+        env:
+          RELEASE_JOB: ${{ steps.infra.outputs.release_job }}
+        run: |
+          execution=$(az containerapp job start \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$RELEASE_JOB" \
+            --query name -o tsv)
+          for attempt in $(seq 1 180); do
+            status=$(az containerapp job execution show \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --job "$RELEASE_JOB" \
+              --name "$execution" \
+              --query properties.status \
+              --output tsv)
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Canceled) echo "Release job ended with status: $status" >&2; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Release job did not finish within 30 minutes." >&2
+          exit 1
+      - name: Update the app
+        env:
+          BUDGET_CONTACT_EMAILS: ${{ steps.budget.outputs.contact_emails }}
+          BUDGET_START_DATE: ${{ steps.budget.outputs.start_date }}
+        run: |
+          budget_parameters=(budgetContactEmails="$BUDGET_CONTACT_EMAILS")
+          if [[ -n "$BUDGET_START_DATE" ]]; then
+            budget_parameters+=(budgetStartDate="$BUDGET_START_DATE")
+          fi
+          az deployment group create \
+            --name tutor-api-rollout \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file tutor_api/infra/main.bicep \
+            --parameters tutor_api/infra/main.bicepparam \
+              postgresAdminPassword="$POSTGRES_ADMIN_PASSWORD" \
+              metaApiKey="$META_API_KEY" \
+              langfusePublicKey="$LANGFUSE_PUBLIC_KEY" \
+              langfuseSecretKey="$LANGFUSE_SECRET_KEY" \
+              langfuseHost="${LANGFUSE_HOST:-https://cloud.langfuse.com}" \
+              imageTag="$GITHUB_SHA" \
+              "${budget_parameters[@]}"
+      - name: Smoke-test HTTPS endpoints
+        env:
+          APP_FQDN: ${{ steps.infra.outputs.app_fqdn }}
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 10 \
+            --max-time 300 "https://${APP_FQDN}/health"
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 10 \
+            --max-time 300 "https://${APP_FQDN}/ready"

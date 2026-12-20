@@ -1,0 +1,217 @@
+{
+  "version": "python-fundamentals-v2",
+  "topics": [
+    {
+      "id": "variables",
+      "unit_id": "fundamentals",
+      "unit_title": "Programming fundamentals with Python",
+      "needs": []
+    },
+    {
+      "id": "arithmetic",
+      "unit_id": "fundamentals",
+      "unit_title": "Programming fundamentals with Python",
+      "needs": [
+        "variables"
+      ]
+    },
+    {
+      "id": "strings",
+      "unit_id": "fundamentals",
+      "unit_title": "Programming fundamentals with Python",
+      "needs": [
+        "variables",
+        "arithmetic"
+      ]
+    },
+    {
+      "id": "comparisons",
+      "unit_id": "fundamentals",
+      "unit_title": "Programming fundamentals with Python",
+      "needs": [
+        "variables"
+      ]
+    },
+    {
+      "id": "lists",
+      "unit_id": "data-structures",
+      "unit_title": "Introduction to simple data structures",
+      "needs": [
+        "variables"
+      ]
+    },
+    {
+      "id": "indexing",
+      "unit_id": "data-structures",
+      "unit_title": "Introduction to simple data structures",
+      "needs": [
+        "lists"
+      ]
+    },
+    {
+      "id": "list_mutation",
+      "unit_id": "data-structures",
+      "unit_title": "Introduction to simple data structures",
+      "needs": [
+        "lists"
+      ]
+    },
+    {
+      "id": "dictionaries",
+      "unit_id": "data-structures",
+      "unit_title": "Introduction to simple data structures",
+      "needs": [
+        "variables",
+        "strings",
+        "indexing"
+      ]
+    },
+    {
+      "id": "nested_data",
+      "unit_id": "data-structures",
+      "unit_title": "Introduction to simple data structures",
+      "needs": [
+        "lists",
+        "indexing",
+        "dictionaries"
+      ]
+    },
+    {
+      "id": "if_else",
+      "unit_id": "control-structures",
+      "unit_title": "Mastering control structures in Python",
+      "needs": [
+        "variables",
+        "comparisons"
+      ]
+    },
+    {
+      "id": "boolean_logic",
+      "unit_id": "control-structures",
+      "unit_title": "Mastering control structures in Python",
+      "needs": [
+        "if_else"
+      ]
+    },
+    {
+      "id": "for_loop",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "variables",
+        "arithmetic",
+        "strings",
+        "lists",
+        "list_mutation"
+      ]
+    },
+    {
+      "id": "range",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop",
+        "arithmetic",
+        "indexing"
+      ]
+    },
+    {
+      "id": "while_loop",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "variables",
+        "arithmetic",
+        "comparisons"
+      ]
+    },
+    {
+      "id": "loop_lists",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop"
+      ]
+    },
+    {
+      "id": "loop_if_else",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop",
+        "if_else"
+      ]
+    },
+    {
+      "id": "break",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop",
+        "if_else"
+      ]
+    },
+    {
+      "id": "continue",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop",
+        "if_else"
+      ]
+    },
+    {
+      "id": "nested_loops",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "for_loop",
+        "lists"
+      ]
+    },
+    {
+      "id": "inner_break",
+      "unit_id": "loops",
+      "unit_title": "Exploring iterations of loops in Python",
+      "needs": [
+        "nested_loops",
+        "break"
+      ]
+    },
+    {
+      "id": "functions",
+      "unit_id": "functions",
+      "unit_title": "Defining and utilizing functions in Python",
+      "needs": [
+        "variables",
+        "arithmetic"
+      ]
+    },
+    {
+      "id": "parameters",
+      "unit_id": "functions",
+      "unit_title": "Defining and utilizing functions in Python",
+      "needs": [
+        "functions"
+      ]
+    },
+    {
+      "id": "scope",
+      "unit_id": "functions",
+      "unit_title": "Defining and utilizing functions in Python",
+      "needs": [
+        "parameters"
+      ]
+    },
+    {
+      "id": "functions_data",
+      "unit_id": "functions",
+      "unit_title": "Defining and utilizing functions in Python",
+      "needs": [
+        "parameters",
+        "for_loop",
+        "lists"
+      ]
+    }
+  ]
+}
