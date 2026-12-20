@@ -135,7 +135,10 @@ Consumption environment, Standard ACR by default with admin access disabled,
 pull identity and `AcrPull` role assignment, PostgreSQL Flexible Server (Burstable
 `Standard_B1ms`, 16, 32 GB, seven-day backup, no HA), and the API and release
 job. PostgreSQL has public networking with the Azure-services firewall rule
-and requires SSL; `azure.extensions=VECTOR` enables pgvector. The API has
+and requires TLS. Both the API and the release job use `sslmode=verify-full`
+and the image's CA bundle: they check the certificate chain and the server's
+hostname rather than just encrypting traffic. `azure.extensions=VECTOR`
+enables pgvector. The API has
 external port 8000 ingress, a 1 CPU / 2 GiB limit, liveness, readiness, and
 startup probes, and an HTTP concurrency scale rule at 20 requests.
 

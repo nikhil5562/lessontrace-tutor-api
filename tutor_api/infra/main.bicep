@@ -28,7 +28,7 @@ var isBootstrap = imageTag == 'bootstrap'
 var appPort = isBootstrap ? 80 : 8000
 var probePath = isBootstrap ? '/' : '/health'
 var readinessPath = isBootstrap ? '/' : '/ready'
-var databaseUrl = 'postgresql+psycopg://${uriComponent(postgresAdminUser)}:${uriComponent(postgresAdminPassword)}@${postgresHost}:5432/${databaseName}?sslmode=require'
+var databaseUrl = 'postgresql+psycopg://${uriComponent(postgresAdminUser)}:${uriComponent(postgresAdminPassword)}@${postgresHost}:5432/${databaseName}?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca-certificates.crt'
 var appImage = isBootstrap
   ? 'mcr.microsoft.com/k8se/quickstart:latest'
   : '${acr.properties.loginServer}/lessontrace-tutor-api:${imageTag}'
