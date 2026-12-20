@@ -68,6 +68,12 @@ def test_wasi_traceback_shows_program_source_and_line(real_sandbox: WasiSandbox)
     assert "y = x / 0" in result.stderr
 
 
+def test_wasi_exposes_the_guest_script_path(real_sandbox: WasiSandbox) -> None:
+    result = real_sandbox.run("print('sys' in globals())\nimport sys\nprint(__file__, sys.argv)")
+    assert result.exit_code == 0
+    assert result.stdout == "False\n/work/program.py ['/work/program.py']\n"
+
+
 def test_wasi_pickle_of_program_defined_class(real_sandbox: WasiSandbox) -> None:
     code = (
         "import pickle\n"

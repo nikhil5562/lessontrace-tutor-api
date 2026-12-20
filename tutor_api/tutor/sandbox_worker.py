@@ -66,9 +66,9 @@ def _run(code: str, wasi_dir: Path) -> dict[str, Any]:
     program_path = Path.cwd() / "program.py"
     program_path.write_text(code, encoding="utf-8")
     startup = (
-        f'__import__("sys").stderr.write("{START_MARKER}\\n"); '
-        'exec(compile(open("/work/program.py", encoding="utf-8").read(), '
-        '"/work/program.py", "exec"))'
+        f'__import__("sys").stderr.write("{START_MARKER}\\n")\n'
+        '__file__ = __import__("sys").argv[0] = "/work/program.py"\n'
+        'exec(compile(open(__file__, encoding="utf-8").read(), __file__, "exec"))'
     )
     wasi = WasiConfig()
     wasi.argv = ["python", "-I", "-S", "-c", startup]
